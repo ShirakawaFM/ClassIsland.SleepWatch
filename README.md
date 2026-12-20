@@ -1,8 +1,10 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="SleepWatch：接一路摄像头，把「谁在趴着」变成一个数字" width="100%" />
+<img src=".github/media/cover.svg" width="100%" alt="SleepWatch · Camera / Motion / Summary" />
 
-**接一路教室摄像头，实时算出画面里有几个人疑似睡着，直接显示在 ClassIsland 主界面。**
+**用一段时间内的静止情况估算课堂疑似睡眠人数，在 ClassIsland 上显示统计。静止也可能是在阅读或思考。**
+
+[安装](#安装)　 · 　[快速上手](#快速上手)　 · 　[课后总结](#课后总结)
 
 一个纯本机、不认人、不联网的 ClassIsland 插件。
 
@@ -816,4 +818,4 @@ ClassIsland.SleepWatch/
 
 本插件自身以 [MIT](LICENSE) 开源，© 2026 ShirakawaFM / 白川方明。使用模型时请一并遵守其原始许可。
 
-<img src="assets/footer.svg" alt="ShirakawaFM · 白川方明" width="100%" />
+<img src=".github/media/signature.svg" width="100%" alt="ShirakawaFM" />
