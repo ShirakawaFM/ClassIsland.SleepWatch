@@ -10,34 +10,47 @@ CreateCipx 只会压 bin 输出目录，manifest 只能用项目里那份（apiV
     python pack-preview.py
 """
 
-import io
 import os
+import shutil
 import sys
+import tempfile
 import zipfile
+from pathlib import Path
 
-root = os.path.dirname(os.path.abspath(__file__))
-cipx_dir = os.path.join(root, "cipx")
-src = os.path.join(cipx_dir, "ClassIsland.SleepWatch.cipx")
-dst = os.path.join(cipx_dir, "ClassIsland.SleepWatch_for_ClassIsland_2.1.1.1.cipx")
-manifest_path = os.path.join(root, "manifest.preview.yml")
 
-if not os.path.exists(src):
-    sys.exit("找不到 %s，先用 -p:PreviewBuild=true -p:CreateCipx=true 构建" % src)
+def pack_preview(src, dst, manifest_path):
+    manifest = manifest_path.read_bytes()
+    # 在同一文件系统中构建临时包。失败时保留上一次成功的产物。
+    with tempfile.TemporaryDirectory(dir=dst.parent) as work:
+        pending = Path(work) / dst.name
+        with zipfile.ZipFile(src) as zin:
+            entries = zin.infolist()
+            if sum(i.filename.lower() == "manifest.yml" for i in entries) != 1:
+                raise ValueError("包内根目录必须恰好有一份 manifest.yml")
+            with zipfile.ZipFile(pending, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zout:
+                for entry in entries:
+                    if entry.filename.lower() == "manifest.yml":
+                        zout.writestr(entry.filename, manifest)
+                    elif entry.is_dir():
+                        zout.writestr(entry.filename, b"")
+                    else:
+                        # 模型与原生库可能很大，按块拷贝，不同时解压到内存。
+                        with zin.open(entry) as source, zout.open(
+                            entry.filename, "w", force_zip64=entry.file_size >= 2**31
+                        ) as target:
+                            shutil.copyfileobj(source, target, length=1024 * 1024)
+        os.replace(pending, dst)
 
-manifest = io.open(manifest_path, encoding="utf-8").read()
 
-with zipfile.ZipFile(src) as zin:
-    entries = [(i.filename, zin.read(i.filename)) for i in zin.infolist()]
-
-with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zout:
-    replaced = False
-    for name, data in entries:
-        if name.lower() == "manifest.yml":
-            data = manifest.encode("utf-8")
-            replaced = True
-        zout.writestr(name, data)
-
-if not replaced:
-    sys.exit("包里没有 manifest.yml，别用这个脚本")
-
-print("已生成 %s（%.1f MB）" % (dst, os.path.getsize(dst) / 1048576))
+if __name__ == "__main__":
+    root = Path(__file__).resolve().parent
+    cipx_dir = root / "cipx"
+    src = cipx_dir / "ClassIsland.SleepWatch.cipx"
+    dst = cipx_dir / "ClassIsland.SleepWatch_for_ClassIsland_2.1.1.1.cipx"
+    if not src.exists():
+        sys.exit("找不到 %s，先用 -p:PreviewBuild=true -p:CreateCipx=true 构建" % src)
+    try:
+        pack_preview(src, dst, root / "manifest.preview.yml")
+    except (OSError, ValueError, zipfile.BadZipFile) as exc:
+        sys.exit("预览包生成失败：%s" % exc)
+    print("已生成 %s（%.1f MB）" % (dst, dst.stat().st_size / 1048576))
